@@ -142,6 +142,7 @@ module.exports = {
     
 		const data = {
 			wait: true,
+			allowedMentions: { users: false, roles: false, everyone: false },
 			content: module.exports.getRecentMentions(bot, msg, content),
 			username: module.exports.cleanName(bot, msg, await module.exports.getName(bot, member)),
 			avatarURL: member.avatar_url,
@@ -150,7 +151,26 @@ module.exports = {
 		if(msg.attachments[0]) data.file = await module.exports.getAttachments(msg);
 
 		if(data.content.trim().length == 0 && !data.file) throw { message: "empty" };
-    
+    const ref = msg.messageReference;
+
+if (ref?.messageID) {
+	const channelID = ref.channelID || msg.channel.id;
+	const guildID = ref.guildID || msg.channel.guild.id;
+	const target = msg.referencedMessage
+		|| await bot.getMessage(channelID, ref.messageID).catch(() => null);
+
+	const name = target?.member?.nick
+		|| target?.author?.globalName
+		|| target?.author?.username
+		|| "message";
+
+	const label = name.replace(/[\\[\]*_~`|]/g, "\\$&");
+	const url = `https://discord.com/channels/${guildID}/${channelID}/${ref.messageID}`;
+	const header = `-# ↪ reply to [${label}](${url})`;
+	const reply = data.content ? `${header}\n${data.content}` : header;
+
+	if (reply.length <= 2000) data.content = reply;
+}
 		let webmsg;
 		try {
 			webmsg = await bot.executeWebhook(hook.id,hook.token,data);
