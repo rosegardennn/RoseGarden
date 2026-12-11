@@ -15,7 +15,7 @@ module.exports = {
 					timestamp: new Date().toJSON(),
 					color: 0x999999,
 					author: {
-						name: "Tupperbox",
+						name: "Rose Garden",
 						icon_url: bot.user.avatarURL
 					},
 					footer: {
@@ -33,11 +33,11 @@ module.exports = {
 
 		//general help
 		let output = { embed: {
-			title: "Tupperbox | Help",
-			description: "I am Tupperbox, a bot that allows you to send messages as other pseudo-users using Discord webhooks.\nTo get started, register " + article(cfg) + " " + cfg.lang + " with `" + cfg.prefix + "register` and enter a message with the brackets you set!\nExample: `" + cfg.prefix + "register test [text]` to register with brackets as []\n`[Hello!]` to proxy the message 'Hello!'\n\n**Command List**\nType `"+cfg.prefix+"help command` for detailed help on a command.\n" + String.fromCharCode(8203) + "\n",
+			title: "Rose Garden | Help",
+			description: "I am Rose Garden, a bot that allows you to send messages as other pseudo-users using Discord webhooks.\nTo get started, register " + article(cfg) + " " + cfg.lang + " with `" + cfg.prefix + "register` and enter a message with the brackets you set!\nExample: `" + cfg.prefix + "register test [text]` to register with brackets as []\n`[Hello!]` to proxy the message 'Hello!'\n\n**Command List**\nType `"+cfg.prefix+"help command` for detailed help on a command.\n" + String.fromCharCode(8203) + "\n",
 			color: 0x999999,
 			author: {
-				name: "Tupperbox",
+				name: "Rose Garden",
 				icon_url: bot.user.avatarURL
 			}
 		}};
