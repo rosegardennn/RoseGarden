@@ -24,6 +24,10 @@
 		}
 	},
 	"dependencies": {
+		"@aws-sdk/client-s3": "^3.0.0",
+		"node-fetch": "^2.7.0",
+		"request-filtering-agent": "^3.0.0",
+		"sharp": "^0.34.0",
 		"@sentry/node": "^5.7.1",
 		"bufferutil": "^4.0.1",
 		"dotenv": "^6.2.0",

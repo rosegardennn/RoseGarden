@@ -1,3 +1,4 @@
+const { defaultAvatar, uploadAvatar } = require("../modules/avatar-storage");
 const {article,proper} = require("../modules/lang");
 
 module.exports = {
@@ -23,7 +24,14 @@ module.exports = {
 		if(members.length >= 5000) return `Maximum ${cfg.lang}s reached.`;
 		let daysOld = bot.ageOf(msg.author);
 		if((daysOld < 30 && members.Length >= 500) || (daysOld < 14 && members.Length >= 100)) return `Maximum ${cfg.lang}s reached for your account age.`;
-		let avatar = msg.attachments[0] ? msg.attachments[0].url : "https://i.imgur.com/ZpijZpg.png";
+		let avatar = defaultAvatar;
+		if (msg.attachments[0]) {
+			try {
+				avatar = await uploadAvatar(msg.attachments[0].url);
+			} catch (error) {
+				return error.message;
+			}
+		}
 
 		//add member
 		await bot.db.members.add(msg.author.id,{name,avatarURL:avatar,brackets:brackets.slice(0,2)});
