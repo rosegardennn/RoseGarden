@@ -24,17 +24,19 @@ module.exports = {
 		if(members.length >= 5000) return `Maximum ${cfg.lang}s reached.`;
 		let daysOld = bot.ageOf(msg.author);
 		if((daysOld < 30 && members.Length >= 500) || (daysOld < 14 && members.Length >= 100)) return `Maximum ${cfg.lang}s reached for your account age.`;
+		const addMember = (avatarURL, client) =>
+			bot.db.members.add(msg.author.id, { name, avatarURL, brackets: brackets.slice(0, 2) }, client);
+
 		let avatar = defaultAvatar;
 		if (msg.attachments[0]) {
 			try {
-				avatar = await uploadAvatar(msg.attachments[0].url);
+				avatar = await uploadAvatar(bot.db, msg.attachments[0].url, addMember);
 			} catch (error) {
 				return error.message;
 			}
+		} else {
+			await addMember(avatar);
 		}
-
-		//add member
-		await bot.db.members.add(msg.author.id,{name,avatarURL:avatar,brackets:brackets.slice(0,2)});
 		return {
 			content: `${proper(cfg.lang)} registered!`,
 			embed: {

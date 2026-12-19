@@ -1,4 +1,4 @@
-const { defaultAvatar, uploadAvatar } = require("../modules/avatar-storage");
+const { defaultAvatar, uploadAvatar, deleteUnusedAvatar } = require("../modules/avatar-storage");
 const {article,proper} = require("../modules/lang");
 
 module.exports = {
@@ -23,16 +23,34 @@ module.exports = {
 
 		const attachment = msg.attachments[0];
 		const clear = !attachment && args[1] === "clear";
-		let url = defaultAvatar;
-		if (!clear) {
-			try {
-				url = await uploadAvatar(attachment ? attachment.url : args[1]);
-			} catch (error) {
-				return error.message;
-			}
+		let oldUrl;
+		async function replace(url, client) {
+			const result = await client.query(`
+				WITH previous AS (
+					SELECT id, avatar_url FROM members WHERE id = $1 FOR UPDATE
+				)
+				UPDATE members SET avatar_url = $2 FROM previous
+				WHERE members.id = previous.id RETURNING previous.avatar_url
+			`, [member.id, url]);
+			if (!result.rowCount) throw new Error("That rose no longer exists.");
+			oldUrl = result.rows[0].avatar_url;
 		}
 
-		await bot.db.members.update(msg.author.id, name, "avatar_url", url);
+		let url = defaultAvatar;
+		try {
+			if (clear) await replace(url, bot.db);
+			else url = await uploadAvatar(bot.db, attachment ? attachment.url : args[1], replace);
+		} catch (error) {
+			return error.message;
+		}
+
+		if (oldUrl !== url) {
+			try {
+				await deleteUnusedAvatar(bot.db, oldUrl);
+			} catch (error) {
+				console.error("Avatar cleanup failed:", error.name);
+			}
+		}
 		return clear ? "Avatar cleared." : "Avatar updated.";
 	}
 };

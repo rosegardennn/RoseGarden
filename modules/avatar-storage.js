@@ -1,5 +1,5 @@
 const { createHash } = require("crypto");
-const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const fetch = require("node-fetch");
 const { useAgent } = require("request-filtering-agent");
 const sharp = require("sharp");
@@ -17,7 +17,41 @@ const storage = new S3Client({
 	}
 });
 
-async function uploadAvatar(source) {
+async function withObjectLock(db, key, action) {
+	const client = await db.connect();
+	let discard = false;
+	try {
+		await client.query("BEGIN");
+		await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
+		const result = await action(client);
+		await client.query("COMMIT");
+		return result;
+	} catch (error) {
+		try {
+			await client.query("ROLLBACK");
+		} catch {
+			discard = true;
+		}
+		throw error;
+	} finally {
+		client.release(discard);
+	}
+}
+
+const publicBase = `https://${bucket}.u3.altare.global/`;
+
+async function deleteUnusedAvatar(db, url) {
+	if (!url || !url.startsWith(publicBase)) return;
+	const key = url.slice(publicBase.length);
+	if (!/^avatars\/[a-f0-9]{64}\.webp$/.test(key)) return;
+
+	await withObjectLock(db, key, async client => {
+		const references = await client.query("SELECT 1 FROM members WHERE avatar_url = $1 LIMIT 1", [url]);
+		if (!references.rowCount) await storage.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+	});
+}
+
+async function uploadAvatar(db, source, save) {
 	let input;
 	try {
 		const response = await fetch(source, {
@@ -44,15 +78,19 @@ async function uploadAvatar(source) {
 
 	const hash = createHash("sha256").update(image).digest("hex");
 	const key = `avatars/${hash}.webp`;
-	try {
-		await storage.send(new PutObjectCommand({
-			Bucket: bucket, Key: key, Body: image, ContentType: "image/webp"
-		}));
-	} catch (error) {
-		console.error("Avatar upload failed:", error.name);
-		throw new Error("Could not save that avatar to storage. Please try again later.");
-	}
-	return `https://${bucket}.u3.altare.global/${key}`;
+	return withObjectLock(db, key, async client => {
+		try {
+			await storage.send(new PutObjectCommand({
+				Bucket: bucket, Key: key, Body: image, ContentType: "image/webp"
+			}));
+		} catch (error) {
+			console.error("Avatar upload failed:", error.name);
+			throw new Error("Could not save that avatar to storage. Please try again later.");
+		}
+		const url = publicBase + key;
+		await save(url, client);
+		return url;
+	});
 }
 
-module.exports = { defaultAvatar, uploadAvatar };
+module.exports = { defaultAvatar, uploadAvatar, deleteUnusedAvatar };
